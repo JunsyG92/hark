@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHOW_GRACE_MS, pointInside, shouldHideOnBlur, type BlurContext } from '../src/main/blur'
+import { SHOW_GRACE_MS, hideReason, pointInside, shouldHideOnBlur, type BlurContext } from '../src/main/blur'
 import { parseConfirm } from '../src/main/files'
 
 const base: BlurContext = {
@@ -22,6 +22,22 @@ describe('hide on click outside', () => {
     expect(shouldHideOnBlur({ ...base, devToolsOpen: true })).toBe(false)
     expect(shouldHideOnBlur({ ...base, msSinceShow: SHOW_GRACE_MS - 1 })).toBe(false)
     expect(shouldHideOnBlur({ ...base, visible: false })).toBe(false)
+  })
+
+  it('never hides while dragging (or right after), whatever the pointer says', () => {
+    expect(shouldHideOnBlur({ ...base, dragging: true })).toBe(false)
+    expect(hideReason({ ...base, dragging: true })).toBe('dragging')
+  })
+
+  it('trusts the page about the pointer over the global cursor (Wayland reports it wrongly)', () => {
+    // global cursor looks outside (stale on Wayland) but the page saw the pointer inside: keep
+    expect(shouldHideOnBlur({ ...base, pointerInside: true })).toBe(false)
+    // page saw it leave: hide even if the global cursor (stale) still says inside
+    expect(shouldHideOnBlur({ ...base, cursor: { x: 1300, y: 86 }, pointerInside: false })).toBe(true)
+    // unknown: fall back to the global cursor
+    expect(shouldHideOnBlur({ ...base, pointerInside: null })).toBe(true)
+    expect(hideReason({ ...base, pointerInside: true })).toBe('pointer-inside')
+    expect(hideReason({ ...base, enabled: false })).toBe('pinned')
   })
 
   it('bounds are half-open (the pixel right of the panel is outside)', () => {

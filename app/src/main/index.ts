@@ -120,6 +120,12 @@ async function main(): Promise<void> {
     applySettings((patch && typeof patch === 'object' ? patch : {}) as Partial<AppSettings>),
   )
   ipcMain.on('hark:hide', () => kanban.hide())
+  ipcMain.on('hark:dragging', (e, active: unknown) => {
+    if (e.sender === kanban.webContents) kanban.setDragging(active === true)
+  })
+  ipcMain.on('hark:pointer', (e, inside: unknown) => {
+    if (e.sender === kanban.webContents) kanban.setPointerInside(inside === true)
+  })
   ipcMain.handle('hark:confirm', async (e, raw: unknown) => {
     if (e.sender !== kanban.webContents) return false
     const req = parseConfirm(raw)

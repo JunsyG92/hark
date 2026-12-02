@@ -34,3 +34,12 @@ tâche sur l'en-tête replié de « Fait » : elle y est déposée. Change le th
   masque pas. Sous Openbox, ces listes ne prennent pas le focus (vérifié) : ce garde-fou vise les bureaux où elles le prennent
   et n'a pas pu être démontré ici.
 - Test réel au clic sous gestionnaire de fenêtres (Openbox + xdotool) : `scripts/e2e-outside-click.sh` (aussi en CI).
+
+## Correctif : « le kanban disparaît dès que je fais un glisser-déposer »
+- Cause : pendant un glissement, certains bureaux retirent le focus à la fenêtre ; si le pointeur était à ce moment hors
+  du panneau (ou si sa position globale est mal connue, comme sous Wayland), la règle « clic à l'extérieur » masquait le
+  panneau. Reproduit sous Openbox (perte de focus en plein glissement, pointeur hors du panneau) : le panneau disparaissait.
+- Corrections : jamais de masquage pendant un glissement (et 500 ms après) ; la page signale elle-même si le pointeur est
+  dedans ; un plantage du rendu recharge le panneau au lieu de le laisser invisible ; chaque perte de focus est journalisée
+  (`[hark] panel blur: …`) pour diagnostiquer.
+- Test : `scripts/e2e-drag-wm.sh` (échoue avec l'ancien comportement, passe avec le correctif), aussi en CI.

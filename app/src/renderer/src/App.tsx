@@ -123,6 +123,7 @@ export function App() {
   )
 
   function onDragStart(e: DragStartEvent) {
+    window.hark.dragging?.(true) // the panel must not hide while dragging
     const pos = findTask(board, String(e.active.id))
     dragOrigin.current = pos?.column ?? null
     setDragged(pos ? board[pos.column][pos.index]! : null)
@@ -137,6 +138,7 @@ export function App() {
   }
 
   async function onDragEnd(e: DragEndEvent) {
+    window.hark.dragging?.(false)
     setDragged(null)
     if (!e.over) return void reload()
     const activeId = String(e.active.id)
@@ -314,7 +316,10 @@ export function App() {
       ) : view === 'meetings' ? (
         <MeetingsView api={api} onError={setError} focusRequest={focusRequest} />
       ) : (
-      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={(e) => void onDragEnd(e)} onDragCancel={() => void reload()}>
+      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={(e) => void onDragEnd(e)} onDragCancel={() => {
+        window.hark.dragging?.(false)
+        void reload()
+      }}>
         <div className="filterbar">
           <div className="filterbar__search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>

@@ -15,6 +15,11 @@ export interface BlurContext {
   msSinceShow: number
   cursor: { x: number; y: number }
   bounds: { x: number; y: number; width: number; height: number }
+  /** A drag and drop is in progress in the panel (or just ended). */
+  dragging?: boolean
+  /** Where the page itself saw the pointer last (null = unknown). Trusted over `cursor`, which
+   *  Wayland does not report reliably (apps cannot read the global pointer position there). */
+  pointerInside?: boolean | null
 }
 
 export const SHOW_GRACE_MS = 300
@@ -24,7 +29,17 @@ export function pointInside(p: { x: number; y: number }, b: BlurContext['bounds'
 }
 
 export function shouldHideOnBlur(c: BlurContext): boolean {
-  if (!c.enabled || !c.visible || c.dialogOpen || c.devToolsOpen) return false
-  if (c.msSinceShow < SHOW_GRACE_MS) return false
-  return !pointInside(c.cursor, c.bounds)
+  return hideReason(c) === 'outside'
+}
+
+/** Why the panel would (or would not) hide on blur, for the logs. 'outside' = hide. */
+export function hideReason(c: BlurContext): string {
+  if (!c.enabled) return 'pinned'
+  if (!c.visible) return 'hidden'
+  if (c.dialogOpen) return 'dialog'
+  if (c.devToolsOpen) return 'devtools'
+  if (c.dragging) return 'dragging'
+  if (c.msSinceShow < SHOW_GRACE_MS) return 'just-shown'
+  const inside = c.pointerInside ?? pointInside(c.cursor, c.bounds)
+  return inside ? 'pointer-inside' : 'outside'
 }

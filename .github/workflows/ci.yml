@@ -27,6 +27,9 @@ jobs:
       - name: Side panel hides on outside click (real clicks, Openbox)
         if: runner.os == 'Linux'
         run: sudo apt-get install -y openbox xdotool xterm && xvfb-run -a -s "-screen 0 1600x1000x24" scripts/e2e-outside-click.sh
+      - name: Drag and drop with a focus change keeps the panel (real WM)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" scripts/e2e-drag-wm.sh
       - name: Local-first network audit (no outbound connection)
         if: runner.os == 'Linux'
         run: sudo apt-get install -y strace && scripts/audit-network.sh

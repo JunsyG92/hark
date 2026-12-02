@@ -1,5 +1,5 @@
 import { BrowserWindow, screen, shell } from 'electron'
-import { shouldHideOnBlur } from './blur'
+import { hideReason } from './blur'
 import { panelBounds } from './panelGeometry'
 import { join } from 'node:path'
 
@@ -13,6 +13,9 @@ export class KanbanWindow {
   private quitting = false
   private shownAt = 0
   private dialogDepth = 0
+  private dragging = false
+  private dragEndedAt = 0
+  private pointerInside: boolean | null = null
 
   constructor(
     private readonly log: (msg: string) => void,
@@ -48,7 +51,7 @@ export class KanbanWindow {
 
     // Click outside: the panel hides (unless pinned, or focus went to something of its own).
     win.on('blur', () => {
-      const hide = shouldHideOnBlur({
+      const reason = hideReason({
         enabled: this.hideOnBlur(),
         visible: win.isVisible(),
         dialogOpen: this.dialogDepth > 0,
@@ -56,9 +59,18 @@ export class KanbanWindow {
         msSinceShow: Date.now() - this.shownAt,
         cursor: screen.getCursorScreenPoint(),
         bounds: win.getBounds(),
+        dragging: this.dragging || Date.now() - this.dragEndedAt < 500,
+        pointerInside: this.pointerInside,
       })
-      if (hide) win.hide()
+      this.log(`panel blur: ${reason === 'outside' ? 'hiding (click outside)' : `kept (${reason})`}`)
+      if (reason === 'outside') win.hide()
     })
+    // A crashed renderer leaves a fully transparent (invisible) panel: reload it instead.
+    win.webContents.on('render-process-gone', (_e, details) => {
+      this.log(`panel renderer gone (${details.reason}); reloading`)
+      if (!this.quitting) win.webContents.reload()
+    })
+    win.on('unresponsive', () => this.log('panel renderer unresponsive'))
     win.on('close', (e) => {
       if (!this.quitting) {
         e.preventDefault()
@@ -107,6 +119,16 @@ export class KanbanWindow {
 
   hide(): void {
     this.win?.hide()
+  }
+
+  /** The renderer reports drags and where the pointer is (reliable on Wayland too). */
+  setDragging(active: boolean): void {
+    this.dragging = active
+    if (!active) this.dragEndedAt = Date.now()
+  }
+
+  setPointerInside(inside: boolean): void {
+    this.pointerInside = inside
   }
 
   /** Run a native dialog without the panel hiding behind it (the dialog takes the focus). */
