@@ -1,5 +1,7 @@
 import { BrowserWindow, screen, shell } from 'electron'
 import { hideReason } from './blur'
+
+const BLUR_SETTLE_MS = 150
 import { panelBounds } from './panelGeometry'
 import { join } from 'node:path'
 
@@ -51,19 +53,12 @@ export class KanbanWindow {
 
     // Click outside: the panel hides (unless pinned, or focus went to something of its own).
     win.on('blur', () => {
-      const reason = hideReason({
-        enabled: this.hideOnBlur(),
-        visible: win.isVisible(),
-        dialogOpen: this.dialogDepth > 0,
-        devToolsOpen: win.webContents.isDevToolsOpened(),
-        msSinceShow: Date.now() - this.shownAt,
-        cursor: screen.getCursorScreenPoint(),
-        bounds: win.getBounds(),
-        dragging: this.dragging || Date.now() - this.dragEndedAt < 500,
-        pointerInside: this.pointerInside,
-      })
-      this.log(`panel blur: ${reason === 'outside' ? 'hiding (click outside)' : `kept (${reason})`}`)
-      if (reason === 'outside') win.hide()
+      // Decide a moment later: the page's own "pointer left" message can arrive after the native
+      // blur (instant clicks), and focus may come right back (a dropdown of ours closing).
+      setTimeout(() => this.decideBlur(win), BLUR_SETTLE_MS)
+    })
+    win.on('focus', () => {
+      this.pointerInside = this.pointerInside ?? true
     })
     // A crashed renderer leaves a fully transparent (invisible) panel: reload it instead.
     win.webContents.on('render-process-gone', (_e, details) => {
@@ -119,6 +114,23 @@ export class KanbanWindow {
 
   hide(): void {
     this.win?.hide()
+  }
+
+  private decideBlur(win: BrowserWindow): void {
+    if (win.isDestroyed() || win.isFocused()) return // focus came back (e.g. our dropdown closed)
+    const reason = hideReason({
+      enabled: this.hideOnBlur(),
+      visible: win.isVisible(),
+      dialogOpen: this.dialogDepth > 0,
+      devToolsOpen: win.webContents.isDevToolsOpened(),
+      msSinceShow: Date.now() - this.shownAt,
+      cursor: screen.getCursorScreenPoint(),
+      bounds: win.getBounds(),
+      dragging: this.dragging || Date.now() - this.dragEndedAt < 500,
+      pointerInside: this.pointerInside,
+    })
+    this.log(`panel blur: ${reason === 'outside' ? 'hiding (click outside)' : `kept (${reason})`}`)
+    if (reason === 'outside') win.hide()
   }
 
   /** The renderer reports drags and where the pointer is (reliable on Wayland too). */

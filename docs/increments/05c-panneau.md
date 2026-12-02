@@ -42,4 +42,7 @@ tâche sur l'en-tête replié de « Fait » : elle y est déposée. Change le th
 - Corrections : jamais de masquage pendant un glissement (et 500 ms après) ; la page signale elle-même si le pointeur est
   dedans ; un plantage du rendu recharge le panneau au lieu de le laisser invisible ; chaque perte de focus est journalisée
   (`[hark] panel blur: …`) pour diagnostiquer.
-- Test : `scripts/e2e-drag-wm.sh` (échoue avec l'ancien comportement, passe avec le correctif), aussi en CI.
+- La décision « masquer ? » attend 150 ms après la perte de focus : le message de la page « pointeur sorti » peut arriver
+  après l'événement natif (clic instantané à l'extérieur), et le focus peut revenir aussitôt (liste déroulante refermée).
+- Tests : `scripts/e2e-drag-wm.sh` (échoue avec l'ancien comportement, passe avec le correctif) et
+  `scripts/e2e-outside-click.sh` (clic extérieur toujours masqué), aussi en CI.
