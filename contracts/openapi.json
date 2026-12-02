@@ -461,6 +461,7 @@
     "/v1/tasks": {
       "get": {
         "summary": "List Tasks",
+        "description": "The board by default; `archived=true` lists the archive instead.",
         "operationId": "list_tasks_v1_tasks_get",
         "security": [
           {
@@ -514,6 +515,16 @@
                 }
               ],
               "title": "Assignee Id"
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Archived"
             }
           }
         ],
@@ -584,6 +595,186 @@
             }
           }
         }
+      }
+    },
+    "/v1/tasks/archive-done": {
+      "post": {
+        "summary": "Archive Done",
+        "description": "Archive everything in « Fait » now (tasks are kept, just off the board).",
+        "operationId": "archive_done_v1_tasks_archive_done_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object",
+                  "title": "Response Archive Done V1 Tasks Archive Done Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/tasks/{task_id}/archive": {
+      "post": {
+        "summary": "Archive Task",
+        "operationId": "archive_task_v1_tasks__task_id__archive_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{task_id}/unarchive": {
+      "post": {
+        "summary": "Unarchive Task",
+        "operationId": "unarchive_task_v1_tasks__task_id__unarchive_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings/board": {
+      "get": {
+        "summary": "Get Board Settings",
+        "operationId": "get_board_settings_v1_settings_board_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Patch Board Settings",
+        "operationId": "patch_board_settings_v1_settings_board_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardSettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/v1/tasks/{task_id}": {
@@ -2188,6 +2379,44 @@
           "target"
         ],
         "title": "Badge"
+      },
+      "BoardSettings": {
+        "properties": {
+          "archive_done_after_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Archive Done After Days",
+            "description": "Archive done tasks after N days (0 = never).",
+            "default": 7
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "archive_done_after_days"
+        ],
+        "title": "BoardSettings"
+      },
+      "BoardSettingsPatch": {
+        "properties": {
+          "archive_done_after_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Done After Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BoardSettingsPatch"
       },
       "CloudKeyUpdate": {
         "properties": {
@@ -3970,6 +4199,32 @@
             ],
             "title": "Confidence"
           },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At",
+            "description": "When it entered « Fait »."
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At",
+            "description": "Archived tasks leave the board."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -3997,6 +4252,8 @@
           "is_mine",
           "assignee_id",
           "confidence",
+          "completed_at",
+          "archived_at",
           "created_at",
           "updated_at"
         ],

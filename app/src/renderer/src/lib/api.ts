@@ -7,6 +7,7 @@ import type {
   LLMSettings,
   Meeting,
   ModelProfile,
+  BoardSettings,
   Person,
   Priority,
   ProgressSettings,
@@ -22,6 +23,7 @@ import type {
 } from './contracts.gen'
 
 export type {
+  BoardSettings,
   Person,
   ProgressSettings,
   ProgressSummary,
@@ -132,6 +134,12 @@ export function createApi(transport: Transport) {
     },
     progressSettings: () => call<ProgressSettings>('GET', '/v1/settings/progress'),
     patchProgressSettings: (patch: Partial<ProgressSettings>) => call<ProgressSettings>('PATCH', '/v1/settings/progress', patch),
+    archivedTasks: () => call<Task[]>('GET', '/v1/tasks?archived=true'),
+    archiveTask: (id: string) => call<Task>('POST', `/v1/tasks/${enc(id)}/archive`),
+    unarchiveTask: (id: string) => call<Task>('POST', `/v1/tasks/${enc(id)}/unarchive`),
+    archiveDone: () => call<{ archived: number }>('POST', '/v1/tasks/archive-done'),
+    boardSettings: () => call<BoardSettings>('GET', '/v1/settings/board'),
+    patchBoardSettings: (patch: Partial<BoardSettings>) => call<BoardSettings>('PATCH', '/v1/settings/board', patch),
     deleteTask: (id: string) => call<null>('DELETE', `/v1/tasks/${encodeURIComponent(id)}`),
   }
 }

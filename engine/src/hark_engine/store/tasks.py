@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from ..models import (
@@ -49,6 +49,8 @@ def _row_to_task(row: sqlite3.Row) -> Task:
         evidence=evidence,
         is_mine=bool(row["is_mine"]),
         assignee_id=row["assignee_id"],
+        completed_at=datetime.fromisoformat(row["completed_at"]) if row["completed_at"] else None,
+        archived_at=datetime.fromisoformat(row["archived_at"]) if row["archived_at"] else None,
         confidence=row["confidence"],
         created_at=datetime.fromisoformat(row["created_at"]),
         updated_at=datetime.fromisoformat(row["updated_at"]),
@@ -65,9 +67,15 @@ class TaskRepository:
         column: Column | None = None,
         source: str | None = None,
         assignee_id: str | None = None,
+        archived: bool | None = False,
     ) -> list[Task]:
+        """Board only by default (not archived); archived=True: the archive; None: all."""
         clauses: list[str] = []
         params: list[Any] = []
+        if archived is True:
+            clauses.append("archived_at IS NOT NULL")
+        elif archived is False:
+            clauses.append("archived_at IS NULL")
         if assignee_id is not None:
             clauses.append("assignee_id = ?")
             params.append(assignee_id)
@@ -220,8 +228,11 @@ class TaskRepository:
             for pos, tid in enumerate(ids):
                 if tid == task_id:
                     conn.execute(
-                        'UPDATE tasks SET "column" = ?, position = ?, updated_at = ? WHERE id = ?',
-                        (data.column.value, float(pos), now, tid),
+                        'UPDATE tasks SET "column" = ?, position = ?, updated_at = ?, '
+                        "completed_at = CASE WHEN ? = 'done' THEN COALESCE("
+                        "CASE WHEN \"column\" = 'done' THEN completed_at END, ?) END "
+                        "WHERE id = ?",
+                        (data.column.value, float(pos), now, data.column.value, now, tid),
                     )
                 else:
                     conn.execute("UPDATE tasks SET position = ? WHERE id = ?", (float(pos), tid))
@@ -232,3 +243,40 @@ class TaskRepository:
             cur = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
             if cur.rowcount == 0:
                 raise TaskNotFound(task_id)
+
+    # ---- archive (board hygiene) ------------------------------------------------
+    def archive(self, task_id: str) -> Task:
+        with self.db.tx() as conn:
+            cur = conn.execute(
+                "UPDATE tasks SET archived_at = COALESCE(archived_at, ?) WHERE id = ?",
+                (_now(), task_id),
+            )
+            if cur.rowcount == 0:
+                raise TaskNotFound(task_id)
+        return self.get(task_id)
+
+    def unarchive(self, task_id: str) -> Task:
+        with self.db.tx() as conn:
+            cur = conn.execute("UPDATE tasks SET archived_at = NULL WHERE id = ?", (task_id,))
+            if cur.rowcount == 0:
+                raise TaskNotFound(task_id)
+        return self.get(task_id)
+
+    def archive_done(self, older_than_days: int | None = None, now: datetime | None = None) -> int:
+        """Archive tasks in « Fait » (all of them, or those completed more than N days ago)."""
+        params: list[Any] = [(now or datetime.now(UTC)).isoformat()]
+        sql = "UPDATE tasks SET archived_at = ? WHERE \"column\" = 'done' AND archived_at IS NULL"
+        if older_than_days is not None:
+            cutoff = (now or datetime.now(UTC)) - timedelta(days=older_than_days)
+            sql += " AND completed_at IS NOT NULL AND completed_at < ?"
+            params.append(cutoff.isoformat())
+        with self.db.tx() as conn:
+            return conn.execute(sql, params).rowcount
+
+    def archived_count(self) -> int:
+        with self.db.read() as conn:
+            return int(
+                conn.execute("SELECT COUNT(*) FROM tasks WHERE archived_at IS NOT NULL").fetchone()[
+                    0
+                ]
+            )

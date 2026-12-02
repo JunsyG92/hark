@@ -23,6 +23,8 @@ from ..events import EventBus
 from ..export import export_markdown
 from ..llm.factory import make_provider_factory
 from ..models import (
+    BoardSettings,
+    BoardSettingsPatch,
     Column,
     DetectionSettings,
     DetectionSettingsPatch,
@@ -189,8 +191,40 @@ def create_app(
         column: Column | None = None,
         source: str | None = None,
         assignee_id: str | None = None,
+        archived: bool = False,
     ) -> list[Task]:
-        return tasks.list(column=column, source=source, assignee_id=assignee_id)
+        """The board by default; `archived=true` lists the archive instead."""
+        days = SettingsRepository(db).get_board().archive_done_after_days
+        if days > 0 and tasks.archive_done(older_than_days=days):  # ClickUp-like auto-close
+            events.publish(EventType.TASK_UPDATED, {"archived": True})
+        return tasks.list(column=column, source=source, assignee_id=assignee_id, archived=archived)
+
+    @app.post("/v1/tasks/archive-done")
+    def archive_done(_: UiScope) -> dict[str, int]:
+        """Archive everything in « Fait » now (tasks are kept, just off the board)."""
+        n = tasks.archive_done()
+        events.publish(EventType.TASK_UPDATED, {"archived": n})
+        return {"archived": n}
+
+    @app.post("/v1/tasks/{task_id}/archive", response_model=Task)
+    def archive_task(task_id: str, _: UiScope) -> Task:
+        task = tasks.archive(task_id)
+        events.publish(EventType.TASK_UPDATED, {"task": task.model_dump(mode="json")})
+        return task
+
+    @app.post("/v1/tasks/{task_id}/unarchive", response_model=Task)
+    def unarchive_task(task_id: str, _: UiScope) -> Task:
+        task = tasks.unarchive(task_id)
+        events.publish(EventType.TASK_UPDATED, {"task": task.model_dump(mode="json")})
+        return task
+
+    @app.get("/v1/settings/board", response_model=BoardSettings)
+    def get_board_settings(_: ReadScope) -> BoardSettings:
+        return SettingsRepository(db).get_board()
+
+    @app.patch("/v1/settings/board", response_model=BoardSettings)
+    def patch_board_settings(body: BoardSettingsPatch, _: UiScope) -> BoardSettings:
+        return SettingsRepository(db).patch_board(body)
 
     @app.get("/v1/tasks/{task_id}", response_model=Task)
     def get_task(task_id: str, _: ReadScope) -> Task:

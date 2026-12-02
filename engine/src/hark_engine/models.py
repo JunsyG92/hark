@@ -120,6 +120,10 @@ class Task(Strict):
     is_mine: bool = Field(default=False, description="Task concerns the user (profile match).")
     assignee_id: str | None = Field(default=None, description="Person from the team directory.")
     confidence: float | None = Field(default=None, ge=0, le=1)
+    completed_at: datetime | None = Field(default=None, description="When it entered « Fait ».")
+    archived_at: datetime | None = Field(
+        default=None, description="Archived tasks leave the board."
+    )
     created_at: datetime
     updated_at: datetime
 
@@ -581,6 +585,16 @@ class AnalysisStatusInfo(Strict):
     steps: int = Field(default=0, description="LLM calls planned for the current meeting.")
 
 
+class BoardSettings(Strict):
+    archive_done_after_days: int = Field(
+        default=7, ge=0, le=365, description="Archive done tasks after N days (0 = never)."
+    )
+
+
+class BoardSettingsPatch(Strict):
+    archive_done_after_days: int | None = Field(default=None, ge=0, le=365)
+
+
 class ProgressSettings(Strict):
     enabled: bool = True
     daily_goal: int = Field(default=3, ge=1, le=20, description="Tasks to complete per day.")
@@ -668,6 +682,7 @@ CONTRACT_MODELS: dict[str, tuple[type[BaseModel], Literal["validation", "seriali
     "Person": (Person, "serialization"),
     "ProgressSummary": (ProgressSummary, "serialization"),
     "ProgressSettings": (ProgressSettings, "serialization"),
+    "BoardSettings": (BoardSettings, "serialization"),
     "EvidenceRef": (EvidenceRef, "serialization"),
     "Event": (Event, "serialization"),
     "DetectionSettings": (DetectionSettings, "serialization"),

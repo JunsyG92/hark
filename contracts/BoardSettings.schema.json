@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hark://contracts/BoardSettings.json",
+  "additionalProperties": false,
+  "properties": {
+    "archive_done_after_days": {
+      "default": 7,
+      "description": "Archive done tasks after N days (0 = never).",
+      "maximum": 365,
+      "minimum": 0,
+      "title": "Archive Done After Days",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "archive_done_after_days"
+  ],
+  "title": "BoardSettings",
+  "type": "object"
+}

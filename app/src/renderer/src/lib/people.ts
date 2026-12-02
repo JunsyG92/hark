@@ -11,10 +11,12 @@ export function initials(p: Pick<Person, 'first_name' | 'last_name' | 'email'>):
 }
 
 /** Kanban filter: everyone, my tasks, unassigned, or one team member (person id). */
-export type TaskFilter = 'all' | 'mine' | 'unassigned' | `person:${string}`
+export type TaskFilter = 'all' | 'mine' | 'unassigned' | 'overdue' | 'today' | `person:${string}`
 
-export function filterTasks(tasks: Task[], filter: TaskFilter): Task[] {
+export function filterTasks(tasks: Task[], filter: TaskFilter, today = ''): Task[] {
   if (filter === 'all') return tasks
+  if (filter === 'overdue') return tasks.filter((t) => t.column !== 'done' && !!t.due && t.due < today)
+  if (filter === 'today') return tasks.filter((t) => t.column !== 'done' && t.due === today)
   if (filter === 'mine') return tasks.filter((t) => t.is_mine)
   if (filter === 'unassigned') return tasks.filter((t) => !t.assignee_id && !t.assignee && !t.is_mine)
   const id = filter.slice('person:'.length)
@@ -31,7 +33,7 @@ export function openCounts(tasks: Task[]): Map<string, number> {
 }
 
 export function parseFilter(raw: string | null, people: Person[]): TaskFilter {
-  if (raw === 'mine' || raw === 'unassigned' || raw === 'all') return raw
+  if (raw === 'mine' || raw === 'unassigned' || raw === 'all' || raw === 'overdue' || raw === 'today') return raw
   if (raw?.startsWith('person:') && people.some((p) => `person:${p.id}` === raw)) return raw as TaskFilter
   return 'all'
 }

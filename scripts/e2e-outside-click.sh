@@ -37,7 +37,7 @@ echo "Side panel and clicks:"
 launch ''
 panel_visible || { echo "  ✗ the panel did not show"; exit 1; }
 # open the panel's own filter dropdown (pointer inside the panel): must stay
-xdotool mousemove $((W - 340)) 86 click 1; sleep 1
+xdotool mousemove $((W - 340)) 121 click 1; sleep 1
 expect "dropdown of the panel" visible
 xdotool key Escape; sleep 0.5
 # click another window: must hide

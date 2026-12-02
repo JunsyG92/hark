@@ -114,6 +114,16 @@ export interface AnalysisOutput {
   open_questions?: string[];
 }
 /**
+ * This interface was referenced by `HarkContracts`'s JSON-Schema
+ * via the `definition` "BoardSettings".
+ */
+export interface BoardSettings {
+  /**
+   * Archive done tasks after N days (0 = never).
+   */
+  archive_done_after_days: number;
+}
+/**
  * Meeting detection tuning. Detection only observes audio levels; nothing is recorded.
  *
  * This interface was referenced by `HarkContracts`'s JSON-Schema
@@ -465,6 +475,14 @@ export interface Task {
    */
   assignee_id: string | null;
   confidence: number | null;
+  /**
+   * When it entered « Fait ».
+   */
+  completed_at: string | null;
+  /**
+   * Archived tasks leave the board.
+   */
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
 }

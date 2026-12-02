@@ -142,6 +142,17 @@ l'IA traitée. Les tâches de l'équipe sont comptées à part, **sans points ni
 l'enregistrement des réunions** (le consentement reste neutre). Remettre une tâche hors de « Fait » retire ses points.
 Désactivable et objectif réglable dans Réglages → Progression. Tout reste local.
 
+## Un tableau qui reste lisible (façon ClickUp)
+
+- Chaque tâche est une **ligne compacte** : rond de statut, titre, drapeau de priorité, échéance (rouge en retard, orange
+  aujourd'hui), avatar. **Clique sur le rond** pour changer de statut (ou archiver) sans glisser-déposer.
+- Statuts en couleur : À valider (violet), À faire (gris), En cours (bleu), Fait (vert).
+- **Recherche** (sans accents), filtres **En retard** / **Pour aujourd'hui** / **Mes tâches** / par personne, tri **par
+  échéance** ou **par priorité** ; le compteur « N en retard » est cliquable.
+- **Archivage** : les tâches terminées depuis plus de 7 jours quittent le tableau automatiquement (Réglages → Tableau :
+  jamais / 1 / 3 / 7 / 14 / 30 jours) ; « Tout archiver » sur « Fait » ; « … archivées · voir » pour rechercher,
+  **restaurer** ou supprimer définitivement. Rien n'est supprimé sans ta confirmation.
+
 ## Équipe et suivi des tâches
 
 Pour changer une tâche de colonne sans glisser-déposer : clique dessus, puis choisis la **Colonne** dans la fenêtre

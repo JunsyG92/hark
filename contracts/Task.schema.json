@@ -158,6 +158,34 @@
       "default": null,
       "title": "Confidence"
     },
+    "completed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When it entered « Fait ».",
+      "title": "Completed At"
+    },
+    "archived_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Archived tasks leave the board.",
+      "title": "Archived At"
+    },
     "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -183,6 +211,8 @@
     "is_mine",
     "assignee_id",
     "confidence",
+    "completed_at",
+    "archived_at",
     "created_at",
     "updated_at"
   ],

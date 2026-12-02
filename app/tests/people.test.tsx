@@ -15,7 +15,7 @@ const lea: Person = { id: 'p2', first_name: 'Léa', last_name: '', email: '', cr
 function task(over: Partial<Task>): Task {
   return {
     id: 't', title: 'T', description: '', assignee: '', due: null, priority: 'normal', column: 'todo', position: 0,
-    source: 'manual', evidence: null, is_mine: false, assignee_id: null, confidence: null, created_at: 'x', updated_at: 'x', ...over,
+    source: 'manual', evidence: null, is_mine: false, assignee_id: null, confidence: null, completed_at: null, archived_at: null, created_at: 'x', updated_at: 'x', ...over,
   }
 }
 

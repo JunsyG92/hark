@@ -14,9 +14,10 @@ interface Props {
   onCreatePerson?: (draft: PersonDraft) => Promise<Person>
   /** Move the task to another column (end of it), without drag and drop. */
   onMove?: (column: Column) => Promise<void>
+  onArchive?: () => Promise<void>
 }
 
-export function TaskEditor({ task, onSave, onDelete, onAccept, onClose, onOpenEvidence, people = [], onCreatePerson, onMove }: Props) {
+export function TaskEditor({ task, onSave, onDelete, onAccept, onClose, onOpenEvidence, people = [], onCreatePerson, onMove, onArchive }: Props) {
   const [title, setTitle] = useState(task.title)
   const [description, setDescription] = useState(task.description)
   const [assignee, setAssignee] = useState(task.assignee)
@@ -120,6 +121,11 @@ export function TaskEditor({ task, onSave, onDelete, onAccept, onClose, onOpenEv
           <button type="button" className="btn btn--danger" onClick={() => void onDelete().then(onClose)}>
             Supprimer
           </button>
+          {onArchive && (
+            <button type="button" className="btn btn--ghost" title="Retirer du tableau (restaurable depuis « Archivées »)" onClick={() => void onArchive().then(onClose)}>
+              Archiver
+            </button>
+          )}
           <span className="spacer" />
           {task.column === 'to_validate' && (
             <button type="button" className="btn" onClick={() => void onAccept().then(onClose)}>

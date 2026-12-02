@@ -25,6 +25,8 @@ import { TaskEditor } from './components/TaskEditor'
 import { createApi, type Column, type Person, type PersonDraft, type Task } from './lib/api'
 import { filterTasks, openCounts, parseFilter, personName, type TaskFilter } from './lib/people'
 import { loadCollapsed, saveCollapsed, toggle } from './lib/collapse'
+import { isOverdue, matchesSearch, sortTasks, todayIso, type SortMode } from './lib/listview'
+import { ArchiveView } from './components/ArchiveView'
 import { COLUMNS, findTask, groupTasks, moveInBoard, resolveDropTarget, type Board } from './lib/board'
 
 export function App() {
@@ -34,6 +36,17 @@ export function App() {
   const [people, setPeople] = useState<Person[]>([])
   const [filter, setFilterState] = useState<TaskFilter>('all')
   const [collapsed, setCollapsed] = useState<Set<Column>>(() => loadCollapsed())
+  const [search, setSearch] = useState('')
+  const [sortMode, setSortModeState] = useState<SortMode>(() => {
+    try {
+      const v = localStorage.getItem('hark.sort')
+      return v === 'due' || v === 'priority' ? v : 'manual'
+    } catch {
+      return 'manual'
+    }
+  })
+  const [archivedCount, setArchivedCount] = useState(0)
+  const [showArchive, setShowArchive] = useState(false)
   const [entering, setEntering] = useState(true)
   const [pinned, setPinned] = useState(false)
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people])
@@ -51,7 +64,12 @@ export function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [tasks, team] = await Promise.all([api.listTasks(), api.people().catch(() => [] as Person[])])
+      const [tasks, team, archived] = await Promise.all([
+        api.listTasks(),
+        api.people().catch(() => [] as Person[]),
+        api.archivedTasks().catch(() => [] as Task[]),
+      ])
+      setArchivedCount(Array.isArray(archived) ? archived.length : 0)
       setAllTasks(tasks)
       setPeople(team)
       setFilterState((f) => parseFilter(f, team))
@@ -206,11 +224,59 @@ export function App() {
     return person
   }
 
+  const today = todayIso()
   const visible = useMemo(() => {
-    if (filter === 'all') return board
-    const keep = new Set(filterTasks(allTasks, filter).map((t) => t.id))
-    return Object.fromEntries(Object.entries(board).map(([c, ts]) => [c, ts.filter((t) => keep.has(t.id))])) as Board
-  }, [board, allTasks, filter])
+    const keep = new Set(filterTasks(allTasks, filter, today).map((t) => t.id))
+    return Object.fromEntries(
+      Object.entries(board).map(([c, ts]) => [
+        c,
+        sortTasks(
+          ts.filter((t) => (filter === 'all' || keep.has(t.id)) && matchesSearch(t, search, t.assignee_id ? peopleById.get(t.assignee_id) : undefined)),
+          sortMode,
+        ),
+      ]),
+    ) as Board
+  }, [board, allTasks, filter, search, sortMode, peopleById, today])
+  const overdue = useMemo(() => allTasks.filter((t) => isOverdue(t, today)).length, [allTasks, today])
+
+  function setSortMode(mode: SortMode) {
+    setSortModeState(mode)
+    try {
+      localStorage.setItem('hark.sort', mode)
+    } catch {
+      /* not remembered */
+    }
+  }
+
+  async function changeStatus(task: Task, column: Column) {
+    try {
+      await api.moveTask(task.id, column, board[column].length)
+      await reload()
+      void refreshProgress(true)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  async function archive(task: Task) {
+    try {
+      await api.archiveTask(task.id)
+      await reload()
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  async function archiveAllDone() {
+    const ok = await window.hark.confirm({
+      message: 'Archiver toutes les tâches terminées ?',
+      detail: 'Elles quittent le tableau mais restent consultables et restaurables dans « Archivées ».',
+      confirmLabel: 'Archiver',
+    })
+    if (!ok) return
+    await api.archiveDone()
+    await reload()
+  }
 
   return (
     <div className={`panel${entering ? ' in' : ''}`}>
@@ -250,27 +316,59 @@ export function App() {
       ) : (
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={(e) => void onDragEnd(e)} onDragCancel={() => void reload()}>
         <div className="filterbar">
-          <svg className="filterbar__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 8v6l-4-2v-4z" /></svg>
-          <select className="filterbar__select" aria-label="Filtrer les tâches" value={filter} onChange={(e) => setFilter(e.target.value as TaskFilter)}>
-            <option value="all">Toutes les tâches</option>
-            <option value="mine">Mes tâches</option>
-            <option value="unassigned">Non assignées</option>
-            {people.length > 0 && (
-              <optgroup label="Équipe">
-                {people.map((p) => (
-                  <option key={p.id} value={`person:${p.id}`}>
-                    {personName(p)} ({counts.get(p.id) ?? 0})
-                  </option>
-                ))}
-              </optgroup>
+          <div className="filterbar__search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
+            <input type="search" placeholder="Rechercher une tâche…" aria-label="Rechercher une tâche" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <div className="filterbar__row">
+            <svg className="filterbar__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 8v6l-4-2v-4z" /></svg>
+            <select className="filterbar__select" aria-label="Filtrer les tâches" value={filter} onChange={(e) => setFilter(e.target.value as TaskFilter)}>
+              <option value="all">Toutes</option>
+              <option value="mine">Mes tâches</option>
+              <option value="overdue">En retard</option>
+              <option value="today">Pour aujourd’hui</option>
+              <option value="unassigned">Non assignées</option>
+              {people.length > 0 && (
+                <optgroup label="Équipe">
+                  {people.map((p) => (
+                    <option key={p.id} value={`person:${p.id}`}>
+                      {personName(p)} ({counts.get(p.id) ?? 0})
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            <select className="filterbar__select" aria-label="Trier" value={sortMode} onChange={(e) => setSortMode(e.target.value as SortMode)}>
+              <option value="manual">Ordre manuel</option>
+              <option value="due">Par échéance</option>
+              <option value="priority">Par priorité</option>
+            </select>
+            <span className="spacer" />
+            {overdue > 0 && filter !== 'overdue' && (
+              <button className="chip chip--late" onClick={() => setFilter('overdue')} title="Afficher les tâches en retard">
+                {overdue} en retard
+              </button>
             )}
-          </select>
-          {filter !== 'all' && <button className="chip" onClick={() => setFilter('all')}>Tout afficher</button>}
-          <span className="filterbar__count">{allTasks.filter((t) => t.column !== 'done').length} ouvertes</span>
+            {filter !== 'all' && <button className="chip" onClick={() => setFilter('all')}>Tout afficher</button>}
+          </div>
         </div>
         <main className="board">
           {COLUMNS.map((c) => (
-            <ColumnView key={c.id} {...c} tasks={visible[c.id]} onOpen={setEditing} onCreate={create} people={peopleById} collapsed={collapsed.has(c.id)} onToggle={toggleColumn} />
+            <ColumnView
+              key={c.id}
+              {...c}
+              tasks={visible[c.id]}
+              onOpen={setEditing}
+              onCreate={create}
+              people={peopleById}
+              collapsed={collapsed.has(c.id) && !search}
+              onToggle={toggleColumn}
+              onStatus={(t, col) => void changeStatus(t, col)}
+              onArchive={(t) => void archive(t)}
+              onArchiveAll={() => void archiveAllDone()}
+              archivedCount={archivedCount}
+              onOpenArchive={() => setShowArchive(true)}
+            />
           ))}
         </main>
         <DragOverlay>{dragged && <TaskCard task={dragged} overlay person={dragged.assignee_id ? peopleById.get(dragged.assignee_id) : undefined} />}</DragOverlay>
@@ -310,6 +408,10 @@ export function App() {
             await reload()
             void refreshProgress(true)
           }}
+          onArchive={async () => {
+            await api.archiveTask(editing.id)
+            await reload()
+          }}
           onAccept={async () => {
             await api.moveTask(editing.id, 'todo', board.todo.length)
             await reload()
@@ -317,6 +419,7 @@ export function App() {
           }}
         />
       )}
+      {showArchive && <ArchiveView api={api} onClose={() => setShowArchive(false)} onChanged={() => void reload()} />}
       {showSettings && (
         <SettingsPanel
           onClose={() => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AnalysisSection } from './AnalysisSection'
 import { DetectionSection } from './DetectionSettings'
 import { RecordingSection } from './RecordingSection'
+import { BoardSection } from './BoardSection'
 import { ProgressSection } from './ProgressSection'
 import { TeamSection } from './TeamSection'
 import { TranscriptionSection } from './TranscriptionSection'
@@ -46,6 +47,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           Masquer le panneau quand je clique ailleurs (sinon il reste épinglé)
         </label>
         {message && <p className="modal__source">{message}</p>}
+        <BoardSection />
         <TeamSection />
         <ProgressSection />
         <DetectionSection />

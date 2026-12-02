@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 
 from ..models import (
+    BoardSettings,
+    BoardSettingsPatch,
     CloudSettings,
     CloudSettingsPatch,
     DetectionSettings,
@@ -26,6 +28,7 @@ TRANSCRIPTION_KEY = "transcription"
 LLM_KEY = "llm"
 CLOUD_KEY = "cloud"
 PROGRESS_KEY = "progress"
+BOARD_KEY = "board"
 
 
 class SettingsRepository:
@@ -159,4 +162,20 @@ class SettingsRepository:
         merged = self.get_progress().model_copy(update=patch.model_dump(exclude_none=True))
         validated = ProgressSettings.model_validate(merged.model_dump())
         self._put(PROGRESS_KEY, validated.model_dump_json())
+        return validated
+
+    def get_board(self) -> BoardSettings:
+        with self.db.read() as conn:
+            row = conn.execute("SELECT value FROM settings WHERE key = ?", (BOARD_KEY,)).fetchone()
+        if row is None:
+            return BoardSettings()
+        try:
+            return BoardSettings.model_validate(json.loads(row["value"]))
+        except ValueError:
+            return BoardSettings()
+
+    def patch_board(self, patch: BoardSettingsPatch) -> BoardSettings:
+        merged = self.get_board().model_copy(update=patch.model_dump(exclude_none=True))
+        validated = BoardSettings.model_validate(merged.model_dump())
+        self._put(BOARD_KEY, validated.model_dump_json())
         return validated
